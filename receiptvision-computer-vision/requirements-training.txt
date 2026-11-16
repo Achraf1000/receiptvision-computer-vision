@@ -1,0 +1,4 @@
+# Installation facultative uniquement pour l'expérimentation CRNN.
+# Pour CUDA, installer PyTorch avec la commande adaptée depuis https://pytorch.org/get-started/locally/.
+torch>=2.3,<3.0
+torchvision>=0.18,<1.0

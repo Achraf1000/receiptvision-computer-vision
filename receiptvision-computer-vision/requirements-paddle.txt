@@ -1,0 +1,4 @@
+# Dépendance complémentaire facultative pour le moteur PaddleOCR.
+# Installer d'abord la version de PaddlePaddle adaptée au système/CPU/GPU :
+# https://www.paddleocr.ai/main/en/installation.html
+paddleocr>=3.0,<4.0

@@ -1,0 +1,21 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+.DS_Store
+Thumbs.db
+
+# Données, poids et sorties volumineuses : ne pas les versionner
+data/raw/
+data/processed/
+data/external/
+models/*.pt
+models/*.pth
+models/*.onnx
+models/*.pdparams
+results/figures/
+results/predictions/
+results/exports/
