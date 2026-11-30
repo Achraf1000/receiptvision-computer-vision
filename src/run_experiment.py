@@ -11,11 +11,12 @@ import platform
 import subprocess
 import time
 from datetime import datetime, timezone
+from importlib.metadata import version
 
 import pandas as pd
 import pytesseract
 
-from config import FIELDS, PREPROCESS_MODES, RESULTS_DIR, ROOT_DIR, SROIE_REPO
+from config import FIELDS, PREPROCESS_MODES, RESULTS_DIR, ROOT_DIR, SEED, SROIE_REPO, VAL_FRACTION
 from data_preprocessing import preprocess_image
 from extract_fields import extract_key_fields
 from metrics import field_match, normalize_field, text_metrics
@@ -31,13 +32,13 @@ def evaluate_receipt(receipt: dict, mode: str, psm: int) -> dict:
         image = preprocess_image(receipt["image"], mode)
         row["t_preprocess_s"] = time.perf_counter() - start
         result = run_tesseract(image, psm=psm)
+        row["t_ocr_s"] = result["elapsed_s"]
+        row.update(text_metrics(receipt["reference"], result["text"]))
+        fields = extract_key_fields(result["text"])
     except Exception as exc:  # noqa: BLE001 — on garde la trace et on continue
         row["error"] = repr(exc)
         return row
 
-    row["t_ocr_s"] = result["elapsed_s"]
-    row.update(text_metrics(receipt["reference"], result["text"]))
-    fields = extract_key_fields(result["text"])
     for name in FIELDS:
         gold = receipt["entities"].get(name)
         row[f"pred_{name}"] = fields[name]
@@ -59,27 +60,33 @@ def summarize(df: pd.DataFrame) -> dict:
     return summary
 
 
+def _or_unknown(fn):
+    """Les métadonnées ne doivent jamais empêcher l'écriture des résultats."""
+    try:
+        return fn()
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
 def environment() -> dict:
     def git(*args: str) -> str:
-        try:
-            return subprocess.run(["git", *args], cwd=ROOT_DIR, capture_output=True, text=True, check=True).stdout.strip()
-        except Exception:  # noqa: BLE001
-            return "unknown"
+        return subprocess.run(["git", *args], cwd=ROOT_DIR, capture_output=True, text=True, check=True).stdout.strip()
 
-    try:
+    def dataset_revision() -> str:
         from huggingface_hub import HfApi
         # shortcut: révision courante du dépôt HF, pas forcément celle du cache ; épingler `revision=` pour la version finale.
-        dataset_revision = HfApi().dataset_info(SROIE_REPO).sha
-    except Exception:  # noqa: BLE001
-        dataset_revision = "unknown"
+        return HfApi().dataset_info(SROIE_REPO).sha
+
     return {
-        "commit": git("rev-parse", "HEAD"),
-        "dirty": bool(git("status", "--porcelain")),
+        "commit": _or_unknown(lambda: git("rev-parse", "HEAD")),
+        "dirty": _or_unknown(lambda: bool(git("status", "--porcelain"))),
         "python": platform.python_version(),
-        "tesseract": str(pytesseract.get_tesseract_version()),
-        "pytesseract": pytesseract.__version__ if hasattr(pytesseract, "__version__") else "unknown",
+        "tesseract": _or_unknown(lambda: str(pytesseract.get_tesseract_version())),
+        "packages": {p: _or_unknown(lambda p=p: version(p)) for p in ("opencv-python", "pytesseract", "jiwer", "datasets", "pandas")},
         "dataset": SROIE_REPO,
-        "dataset_revision": dataset_revision,
+        "dataset_revision": _or_unknown(dataset_revision),
+        "seed": SEED,
+        "val_fraction": VAL_FRACTION,
     }
 
 
@@ -114,9 +121,11 @@ def main() -> None:
         "environment": environment(),
         "summary": summarize(df),
     }
-    (RESULTS_DIR / "tables").mkdir(parents=True, exist_ok=True)
-    (RESULTS_DIR / "runs").mkdir(parents=True, exist_ok=True)
-    df.to_csv(RESULTS_DIR / "tables" / f"{exp_id}.csv", index=False)
+    for sub in ("tables", "runs", "predictions"):
+        (RESULTS_DIR / sub).mkdir(parents=True, exist_ok=True)
+    # Les champs extraits peuvent contenir des noms de personnes : ils restent dans results/predictions/ (non versionné).
+    df.to_csv(RESULTS_DIR / "predictions" / f"{exp_id}.csv", index=False)
+    df.drop(columns=[c for c in df if c.startswith("pred_")]).to_csv(RESULTS_DIR / "tables" / f"{exp_id}.csv", index=False)
     (RESULTS_DIR / "runs" / f"{exp_id}.json").write_text(json.dumps(run, indent=2, ensure_ascii=False), encoding="utf-8")
     print(pd.DataFrame(run["summary"]).T.round(3).to_string())
 
