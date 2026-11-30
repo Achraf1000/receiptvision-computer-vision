@@ -61,7 +61,7 @@ Ce que les tâches ci-dessous corrigent :
 - Modify : `pyproject.toml`, `requirements.txt`, `.gitignore`, `src/receiptvision/config.py`, `src/receiptvision/app.py` (imports), `tests/test_preprocessing.py` (import), `README.md` §6–§8
 
 **Interfaces :**
-- Produces : `receiptvision.config` avec `ROOT_DIR`, `DATA_DIR`, `RESULTS_DIR`, `MODELS_DIR = ROOT_DIR / "models"`, `SROIE_DIR = DATA_DIR / "raw" / "sroie"`, `MANIFESTS_DIR = DATA_DIR / "manifests"`, `CROPS_DIR = DATA_DIR / "processed" / "crops"`, `SEED = 42`, `VAL_FRACTION = 0.15`, `FIELDS = ("company", "date", "address", "total")`, `PREPROCESS_MODES = ("original", "gray_clahe", "adaptive_threshold")`, `TESSERACT_CMD: str | None` avec la chaîne de repli de la v0 (variable d'environnement `TESSERACT_CMD`, puis `PATH`, puis `C:\Program Files\Tesseract-OCR	esseract.exe`).
+- Produces : `receiptvision.config` avec `ROOT_DIR`, `DATA_DIR`, `RESULTS_DIR`, `MODELS_DIR = ROOT_DIR / "models"`, `SROIE_DIR = DATA_DIR / "raw" / "sroie"`, `MANIFESTS_DIR = DATA_DIR / "manifests"`, `CROPS_DIR = DATA_DIR / "processed" / "crops"`, `SEED = 42`, `VAL_FRACTION = 0.15`, `FIELDS = ("company", "date", "address", "total")`, `PREPROCESS_MODES = ("original", "gray_clahe", "adaptive_threshold")`, `TESSERACT_CMD: str | None` avec la chaîne de repli de la v0 (variable d'environnement `TESSERACT_CMD`, puis `PATH`, puis `C:\Program Files\Tesseract-OCR\tesseract.exe`).
 - Produces : la fixture pytest `require_tesseract` (skip si ni `shutil.which("tesseract")` ni `TESSERACT_CMD`), et les marqueurs `tesseract`, `paddle`, `torch`.
 
 - [ ] **Step 1 : Préparer l'environnement**
