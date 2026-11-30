@@ -190,9 +190,37 @@ Le prototype initial utilise Tesseract. L'adaptateur PaddleOCR et la boucle d'en
 - [Nom et prénom — Membre 3]
 - [Nom et prénom — Membre 4, si applicable]
 
-## 12. État du projet
+## 12. État du projet — version 0
 
-Ce dépôt est un **squelette initial de projet** : il contient le cadrage, la méthodologie et un prototype de démarrage. Les expériences, résultats, poids de modèles et analyses devront être ajoutés par le groupe au fil du travail. Les datasets et modèles volumineux ne doivent pas être committés.
+La **version 0** est un pipeline de bout en bout, volontairement basique :
+
+- chargement de SROIE depuis Hugging Face (cache local `data/raw/hf_cache/`, non versionné) et partition **val = 15 % du train officiel, graine 42, au niveau du ticket** ; le test officiel reste réservé à l'évaluation finale ;
+- trois prétraitements (original, gris + CLAHE, seuillage adaptatif) ;
+- Tesseract 5 en un seul appel par image (texte reconstruit ligne par ligne, latence OCR mesurée seule) ;
+- CER/WER après normalisation documentée dans `src/metrics.py` (NFKC, majuscules, espaces) ;
+- extraction heuristique de base des champs et exact-match par champ ;
+- démonstration Streamlit (`streamlit run src/app.py`).
+
+Lancer l'expérience v0 (E1, E3, E4 et E5 pour Tesseract) sur la validation :
+
+```bash
+python src/run_experiment.py --split val
+pytest -q
+```
+
+Sur Windows, Tesseract est détecté automatiquement dans `C:\Program Files\Tesseract-OCR` ; sinon définir la variable `TESSERACT_CMD`.
+
+**Fonctionnalités manquantes, prévues pour les versions suivantes** (détail dans `docs/superpowers/plans/2026-11-30-receiptvision-realisation.md`) :
+
+1. adaptateur PaddleOCR 3.x (E2 et seconde moitié de E3/E4) ;
+2. extraction améliorée : commerçant, adresse (non extraite en v0), total sur la ligne suivante, dates normalisées ;
+3. précision / rappel / F1 par champ et évaluation de l'extraction sur le texte de référence ;
+4. agrégation des runs, figures, analyse par image de l'effet du prétraitement (H1) et analyse d'erreurs ;
+5. réglage sur val du `psm` Tesseract et du `blockSize` du seuillage, puis gel et évaluation unique sur test ;
+6. application : choix du moteur, statut « trouvé / non trouvé », export CSV ;
+7. extension CRNN (crops de lignes, entraînement CTC, comparaison E6 au niveau des crops).
+
+Les datasets et poids volumineux ne doivent pas être committés.
 
 ## 13. Références
 

@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.data_preprocessing import preprocess_image
+from data_preprocessing import preprocess_image
 
 
 def test_original_returns_copy():

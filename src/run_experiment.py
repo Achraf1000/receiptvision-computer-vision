@@ -1,0 +1,125 @@
+"""Expérience v0 : Tesseract × prétraitements sur SROIE -> CER/WER, latence, exact-match des champs.
+
+Exemple : python src/run_experiment.py --split val --limit 20
+Sorties : results/tables/<exp_id>.csv (par image) et results/runs/<exp_id>.json (métadonnées + résumé).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import platform
+import subprocess
+import time
+from datetime import datetime, timezone
+
+import pandas as pd
+import pytesseract
+
+from config import FIELDS, PREPROCESS_MODES, RESULTS_DIR, ROOT_DIR, SROIE_REPO
+from data_preprocessing import preprocess_image
+from extract_fields import extract_key_fields
+from metrics import field_match, normalize_field, text_metrics
+from ocr_tesseract import run_tesseract
+from sroie import iter_sroie
+
+
+def evaluate_receipt(receipt: dict, mode: str, psm: int) -> dict:
+    """Une ligne de résultats ; une erreur OCR est consignée au lieu d'interrompre le run."""
+    row = {"key": receipt["key"], "preprocess": mode, "error": ""}
+    try:
+        start = time.perf_counter()
+        image = preprocess_image(receipt["image"], mode)
+        row["t_preprocess_s"] = time.perf_counter() - start
+        result = run_tesseract(image, psm=psm)
+    except Exception as exc:  # noqa: BLE001 — on garde la trace et on continue
+        row["error"] = repr(exc)
+        return row
+
+    row["t_ocr_s"] = result["elapsed_s"]
+    row.update(text_metrics(receipt["reference"], result["text"]))
+    fields = extract_key_fields(result["text"])
+    for name in FIELDS:
+        gold = receipt["entities"].get(name)
+        row[f"pred_{name}"] = fields[name]
+        row[f"match_{name}"] = float(field_match(name, gold, fields[name])) if normalize_field(name, gold) else None
+    return row
+
+
+def summarize(df: pd.DataFrame) -> dict:
+    ok = df[df["error"] == ""]
+    summary = {}
+    for mode, group in ok.groupby("preprocess"):
+        summary[mode] = {
+            "n": int(len(group)),
+            "n_failed": int((df[df["preprocess"] == mode]["error"] != "").sum()),
+            **{f"{m}_{s}": float(getattr(group[m], s)()) for m in ("cer", "wer") for s in ("mean", "std", "median")},
+            "t_ocr_mean_s": float(group["t_ocr_s"].mean()),
+            **{f"exact_match_{f}": float(pd.to_numeric(group[f"match_{f}"]).mean()) for f in FIELDS},
+        }
+    return summary
+
+
+def environment() -> dict:
+    def git(*args: str) -> str:
+        try:
+            return subprocess.run(["git", *args], cwd=ROOT_DIR, capture_output=True, text=True, check=True).stdout.strip()
+        except Exception:  # noqa: BLE001
+            return "unknown"
+
+    try:
+        from huggingface_hub import HfApi
+        # shortcut: révision courante du dépôt HF, pas forcément celle du cache ; épingler `revision=` pour la version finale.
+        dataset_revision = HfApi().dataset_info(SROIE_REPO).sha
+    except Exception:  # noqa: BLE001
+        dataset_revision = "unknown"
+    return {
+        "commit": git("rev-parse", "HEAD"),
+        "dirty": bool(git("status", "--porcelain")),
+        "python": platform.python_version(),
+        "tesseract": str(pytesseract.get_tesseract_version()),
+        "pytesseract": pytesseract.__version__ if hasattr(pytesseract, "__version__") else "unknown",
+        "dataset": SROIE_REPO,
+        "dataset_revision": dataset_revision,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--split", default="val", choices=["train", "val", "test"])
+    parser.add_argument("--modes", nargs="+", default=list(PREPROCESS_MODES), choices=PREPROCESS_MODES)
+    parser.add_argument("--psm", type=int, default=6)
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--confirm-test", action="store_true", help="obligatoire pour --split test")
+    args = parser.parse_args()
+    if args.split == "test" and not args.confirm_test:
+        parser.error("Le test est réservé à l'évaluation finale : ajouter --confirm-test.")
+
+    exp_id = f"tesseract_psm{args.psm}_{args.split}" + (f"_n{args.limit}" if args.limit else "")
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    rows = []
+    for i, receipt in enumerate(iter_sroie(args.split, args.limit), start=1):
+        rows.extend(evaluate_receipt(receipt, mode, args.psm) for mode in args.modes)
+        print(f"\r{i} tickets traités", end="", flush=True)
+    print()
+
+    df = pd.DataFrame(rows)
+    for col in ("cer", "wer", "t_preprocess_s", "t_ocr_s"):
+        if col not in df:  # tous les OCR ont échoué
+            df[col] = float("nan")
+    run = {
+        "exp_id": exp_id,
+        "config": vars(args),
+        "started_at": started,
+        "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "environment": environment(),
+        "summary": summarize(df),
+    }
+    (RESULTS_DIR / "tables").mkdir(parents=True, exist_ok=True)
+    (RESULTS_DIR / "runs").mkdir(parents=True, exist_ok=True)
+    df.to_csv(RESULTS_DIR / "tables" / f"{exp_id}.csv", index=False)
+    (RESULTS_DIR / "runs" / f"{exp_id}.json").write_text(json.dumps(run, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(pd.DataFrame(run["summary"]).T.round(3).to_string())
+
+
+if __name__ == "__main__":
+    main()

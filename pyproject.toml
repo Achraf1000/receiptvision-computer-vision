@@ -1,3 +1,4 @@
 [tool.pytest.ini_options]
-pythonpath = ["."]
+# Les modules de src/ s'importent directement (comme le fait `streamlit run src/app.py`).
+pythonpath = ["src"]
 testpaths = ["tests"]
