@@ -108,15 +108,24 @@ receiptvision-computer-vision/
 │   ├── ocr_tesseract.py
 │   ├── extract_fields.py
 │   ├── metrics.py
+│   ├── sroie.py
+│   ├── run_experiment.py
 │   └── models/
 │       ├── README.md
 │       └── crnn.py
-├── tests/test_preprocessing.py
+├── tests/
+│   ├── test_preprocessing.py
+│   ├── test_metrics.py
+│   └── test_pipeline.py
 ├── models/README.md
-├── results/README.md
+├── results/
+│   ├── README.md
+│   ├── runs/
+│   └── tables/
 └── docs/
     ├── methodology.md
-    └── references.md
+    ├── references.md
+    └── superpowers/plans/
 ```
 
 ## 8. Installation et exécution prévisionnelles
@@ -196,7 +205,7 @@ La **version 0** est un pipeline de bout en bout, volontairement basique :
 
 - chargement de SROIE depuis Hugging Face (cache local `data/raw/hf_cache/`, non versionné) et partition **val = 15 % du train officiel, graine 42, au niveau du ticket** ; le test officiel reste réservé à l'évaluation finale ;
 - trois prétraitements (original, gris + CLAHE, seuillage adaptatif) ;
-- Tesseract 5 en un seul appel par image (texte reconstruit ligne par ligne, latence OCR mesurée seule) ;
+- Tesseract 5 en un seul appel par image (texte reconstruit ligne par ligne, latence de l'appel OCR mesurée séparément du prétraitement) ;
 - CER/WER après normalisation documentée dans `src/metrics.py` (NFKC, majuscules, espaces) ;
 - extraction heuristique de base des champs et exact-match par champ ;
 - démonstration Streamlit (`streamlit run src/app.py`).

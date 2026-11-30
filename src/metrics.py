@@ -2,7 +2,8 @@
 
 Règles de normalisation (identiques pour toutes les méthodes) :
 - texte : Unicode NFKC, majuscules (SROIE est entièrement en majuscules), espaces et retours
-  à la ligne réduits à un seul espace ;
+  à la ligne réduits à un seul espace ; la ponctuation est conservée telle quelle ;
+- dates : comparées comme chaînes normalisées brutes en v0 (pas de normalisation de format) ;
 - total : seuls les chiffres et le séparateur décimal sont conservés, format « 0.00 ».
 """
 from __future__ import annotations

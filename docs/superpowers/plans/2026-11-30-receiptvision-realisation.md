@@ -8,6 +8,8 @@
 
 **Tech Stack :** Python 3.12, OpenCV, NumPy, pandas, jiwer, pytesseract + Tesseract 5, PaddleOCR 3.x (PP-OCRv5 mobile, CPU), `datasets`/`huggingface_hub`, Streamlit, matplotlib, PyTorch (CRNN), pytest.
 
+**Point de départ :** La v0 (plan 2026-11-30-receiptvision-v0.md, branche feat/v0) est le point de départ : modules à plat dans src/ ; Task 1 les déplace dans le paquet.
+
 **Spec :** [`README.md`](../../../README.md) et [`docs/methodology.md`](../../methodology.md). Le plan s'appuie sur ces deux documents ; les exécutants lisent les trois.
 
 ## Constat de départ (analyse du dépôt au 30/11/2026)
@@ -15,10 +17,10 @@
 Ce que les tâches ci-dessous corrigent :
 
 1. **Imports incohérents** : `src/app.py` fait `from data_preprocessing import …`, tandis que les tests font `from src.data_preprocessing import …`. Le dépôt casse dès qu'un module en importe un autre. Correction : paquet installable `receiptvision` (Task 1).
-2. **Latence faussée** : `ocr_tesseract.py` appelle Tesseract deux fois (`image_to_data` puis `image_to_string`), ce qui double le temps mesuré en E1–E4. Il passe aussi une image BGR là où pytesseract attend du RGB. Correction : un seul appel, texte reconstruit à partir des lignes (Task 3).
-3. **Pas de loader SROIE ni de partition val** : HF fournit train 626 / test 361, sans validation. Sans val, on règle les paramètres sur le test, ce qui viole la règle de validité. Correction : Task 2.
+2. **Latence faussée (livré en v0 : un seul appel Tesseract dans `src/ocr_tesseract.py`)** : `ocr_tesseract.py` appelle Tesseract deux fois (`image_to_data` puis `image_to_string`), ce qui double le temps mesuré en E1–E4. Il passe aussi une image BGR là où pytesseract attend du RGB. Correction : un seul appel, texte reconstruit à partir des lignes (Task 3).
+3. **Pas de loader SROIE ni de partition val (livré en v0 : partition val dans `src/sroie.py`)** : HF fournit train 626 / test 361, sans validation. Sans val, on règle les paramètres sur le test, ce qui viole la règle de validité. Correction : Task 2.
 4. **Les annotations SROIE sont des lignes, pas des mots** (`"TAN WOON YANN"` est un seul élément). Les « crops de mots » du README sont donc des crops de **lignes**, ce qui ne pose aucun problème pour un CRNN. Le rapport doit utiliser ce terme.
-5. **SROIE est entièrement en majuscules** : sans mise en majuscules commune, le CER pénalise la casse et non la reconnaissance. Correction : `normalize_text` (Task 5).
+5. **SROIE est entièrement en majuscules (livré en v0 : mise en majuscules dans `src/metrics.py`)** : sans mise en majuscules commune, le CER pénalise la casse et non la reconnaissance. Correction : `normalize_text` (Task 5).
 6. **Extraction naïve** : `company` = 1re ligne (souvent un nom de caissier), `address` toujours `None`, total manqué quand le montant est sur la ligne suivante, aucune évaluation. Correction : Tasks 8–9.
 7. **Contradiction `.gitignore` / `results/README.md`** : les figures doivent être conservées mais `results/figures/` est ignoré. Correction : Task 1.
 8. **Environnement** : Tesseract n'est pas installé, les dépendances non plus, et torch global est en build CPU alors qu'une RTX 3050 Ti (4 Go) est disponible. Correction : Tasks 1 et 13.
@@ -59,7 +61,7 @@ Ce que les tâches ci-dessous corrigent :
 - Modify : `pyproject.toml`, `requirements.txt`, `.gitignore`, `src/receiptvision/config.py`, `src/receiptvision/app.py` (imports), `tests/test_preprocessing.py` (import), `README.md` §6–§8
 
 **Interfaces :**
-- Produces : `receiptvision.config` avec `ROOT_DIR`, `DATA_DIR`, `RESULTS_DIR`, `MODELS_DIR = ROOT_DIR / "models"`, `SROIE_DIR = DATA_DIR / "raw" / "sroie"`, `MANIFESTS_DIR = DATA_DIR / "manifests"`, `CROPS_DIR = DATA_DIR / "processed" / "crops"`, `SEED = 42`, `VAL_FRACTION = 0.15`, `FIELDS = ("company", "date", "address", "total")`, `PREPROCESS_MODES = ("original", "gray_clahe", "adaptive_threshold")`, `TESSERACT_CMD: str | None = os.environ.get("TESSERACT_CMD")`.
+- Produces : `receiptvision.config` avec `ROOT_DIR`, `DATA_DIR`, `RESULTS_DIR`, `MODELS_DIR = ROOT_DIR / "models"`, `SROIE_DIR = DATA_DIR / "raw" / "sroie"`, `MANIFESTS_DIR = DATA_DIR / "manifests"`, `CROPS_DIR = DATA_DIR / "processed" / "crops"`, `SEED = 42`, `VAL_FRACTION = 0.15`, `FIELDS = ("company", "date", "address", "total")`, `PREPROCESS_MODES = ("original", "gray_clahe", "adaptive_threshold")`, `TESSERACT_CMD: str | None` avec la chaîne de repli de la v0 (variable d'environnement `TESSERACT_CMD`, puis `PATH`, puis `C:\Program Files\Tesseract-OCR	esseract.exe`).
 - Produces : la fixture pytest `require_tesseract` (skip si ni `shutil.which("tesseract")` ni `TESSERACT_CMD`), et les marqueurs `tesseract`, `paddle`, `torch`.
 
 - [ ] **Step 1 : Préparer l'environnement**
@@ -145,7 +147,7 @@ Règles de validation (le reste est laissé à l'implémenteur) :
 - Problèmes bloquants : `len(words) != len(bboxes)`, aucun mot, boîte dégénérée (x0 ≥ x1 ou y0 ≥ y1).
 - Une boîte qui sort de l'image n'est **pas** un problème : elle est bornée au chargement.
 - Une entité manquante n'est pas un problème non plus : le champ n'est simplement pas évalué.
-- `make_splits` : tirer `round(len(train) * val_fraction)` clés via `random.Random(seed).sample(sorted(train_keys), k)`.
+- `make_splits` : tirer `round(len(train) * val_fraction)` clés via `random.Random(seed).sample(sorted(train_keys), k)`. Le tirage porte sur **toutes** les clés train officielles, **avant** l'exclusion des annotations invalides (les clés exclues sont ensuite retirées de la partition où elles tombent) : val reste identique à `val_keys` de la v0 et les résultats v0 restent comparables.
 
 - [ ] **Step 4 : Lancer, constater le succès** : `pytest tests/test_dataset.py -q` → 6 passed.
 
@@ -156,7 +158,7 @@ Le script, lancé par `python scripts/download_sroie.py`, procède ainsi :
 2. Charger chaque split avec `load_dataset(..., split=s, revision=sha)`, puis `cast_column("image", datasets.Image(decode=False))`. On écrit ainsi les **octets JPEG d'origine**, sans ré-encodage.
 3. Lire la largeur et la hauteur depuis `image_size`.
 4. Valider chaque annotation, écrire les tickets valides et consigner les autres dans `excluded.csv` (`key, source_split, reason`).
-5. Écrire `splits.csv` avec `make_splits`, puis `sroie_source.json` (`repo, revision, downloaded_at, license: "CC-BY-4.0", counts`).
+5. Écrire `splits.csv` avec `make_splits` (tirage de val sur toutes les clés train avant exclusion, cf. Step 3), puis `sroie_source.json` (`repo, revision, downloaded_at, license: "CC-BY-4.0", counts`).
 
 - [ ] **Step 6 : Exécuter et vérifier** : le script affiche environ 626 train et 361 test avant exclusion. Ensuite, `python -c "from receiptvision.dataset import load_receipts; print(len(load_receipts('val')))"` → environ 94. Le notebook 01 s'exécute de bout en bout.
 

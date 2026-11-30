@@ -46,16 +46,22 @@ def evaluate_receipt(receipt: dict, mode: str, psm: int) -> dict:
     return row
 
 
+def _num(value: float) -> float | None:
+    """NaN (écart-type avec n=1, aucun champ de référence...) -> None, pour un JSON valide."""
+    return None if value != value else float(value)
+
+
 def summarize(df: pd.DataFrame) -> dict:
-    ok = df[df["error"] == ""]
+    """Un résumé par prétraitement ; un mode entièrement en échec donne n=0 et des métriques à None."""
     summary = {}
-    for mode, group in ok.groupby("preprocess"):
+    for mode, rows in df.groupby("preprocess"):
+        group = rows[rows["error"] == ""]
         summary[mode] = {
             "n": int(len(group)),
-            "n_failed": int((df[df["preprocess"] == mode]["error"] != "").sum()),
-            **{f"{m}_{s}": float(getattr(group[m], s)()) for m in ("cer", "wer") for s in ("mean", "std", "median")},
-            "t_ocr_mean_s": float(group["t_ocr_s"].mean()),
-            **{f"exact_match_{f}": float(pd.to_numeric(group[f"match_{f}"]).mean()) for f in FIELDS},
+            "n_failed": int(len(rows) - len(group)),
+            **{f"{m}_{s}": _num(getattr(group[m], s)()) for m in ("cer", "wer") for s in ("mean", "std", "median")},
+            "t_ocr_mean_s": _num(group["t_ocr_s"].mean()),
+            **{f"exact_match_{f}": _num(pd.to_numeric(group[f"match_{f}"]).mean()) for f in FIELDS},
         }
     return summary
 
@@ -100,8 +106,17 @@ def main() -> None:
     args = parser.parse_args()
     if args.split == "test" and not args.confirm_test:
         parser.error("Le test est réservé à l'évaluation finale : ajouter --confirm-test.")
+    if args.limit is not None and args.limit < 1:
+        parser.error("--limit doit être >= 1.")
+    try:
+        pytesseract.get_tesseract_version()
+    except Exception:  # noqa: BLE001
+        parser.error("Tesseract introuvable : installer Tesseract 5 ou définir TESSERACT_CMD.")
 
     exp_id = f"tesseract_psm{args.psm}_{args.split}" + (f"_n{args.limit}" if args.limit else "")
+    if args.modes != list(PREPROCESS_MODES):  # un sous-ensemble ne doit pas écraser les résultats complets
+        exp_id += "_" + "-".join(args.modes)
+    env = environment()  # avant la boucle : décrit le code qui produit le run
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rows = []
     for i, receipt in enumerate(iter_sroie(args.split, args.limit), start=1):
@@ -110,15 +125,14 @@ def main() -> None:
     print()
 
     df = pd.DataFrame(rows)
-    for col in ("cer", "wer", "t_preprocess_s", "t_ocr_s"):
-        if col not in df:  # tous les OCR ont échoué
-            df[col] = float("nan")
+    if df.empty or (df["error"] != "").all():
+        raise SystemExit("Tous les OCR ont échoué (ou aucun ticket) : rien n'est écrit.")
     run = {
         "exp_id": exp_id,
         "config": vars(args),
         "started_at": started,
         "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "environment": environment(),
+        "environment": env,
         "summary": summarize(df),
     }
     for sub in ("tables", "runs", "predictions"):
@@ -126,7 +140,7 @@ def main() -> None:
     # Les champs extraits peuvent contenir des noms de personnes : ils restent dans results/predictions/ (non versionné).
     df.to_csv(RESULTS_DIR / "predictions" / f"{exp_id}.csv", index=False)
     df.drop(columns=[c for c in df if c.startswith("pred_")]).to_csv(RESULTS_DIR / "tables" / f"{exp_id}.csv", index=False)
-    (RESULTS_DIR / "runs" / f"{exp_id}.json").write_text(json.dumps(run, indent=2, ensure_ascii=False), encoding="utf-8")
+    (RESULTS_DIR / "runs" / f"{exp_id}.json").write_text(json.dumps(run, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     print(pd.DataFrame(run["summary"]).T.round(3).to_string())
 
 

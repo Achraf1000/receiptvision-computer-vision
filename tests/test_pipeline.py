@@ -2,7 +2,7 @@ import numpy as np
 import cv2
 import pytest
 
-from config import TESSERACT_CMD
+from config import FIELDS, TESSERACT_CMD
 from ocr_tesseract import run_tesseract, words_to_text
 from run_experiment import evaluate_receipt
 from sroie import val_keys
@@ -48,3 +48,39 @@ def test_tesseract_reads_rendered_text():
     result = run_tesseract(image)
     assert "TOTAL" in result["text"].upper() and "12.50" in result["text"]
     assert result["elapsed_s"] > 0
+
+
+def test_ocr_error_is_recorded(monkeypatch):
+    import pytesseract
+    import run_experiment
+
+    def boom(image, psm):
+        raise pytesseract.TesseractError(1, "boom")
+
+    monkeypatch.setattr(run_experiment, "run_tesseract", boom)
+    image = np.zeros((10, 10, 3), np.uint8)
+    row = evaluate_receipt({"key": "T", "image": image, "reference": "A", "entities": {}}, "original", psm=6)
+    assert "TesseractError" in row["error"]
+
+
+@pytest.mark.parametrize("argv", [["--split", "test"], ["--limit", "0"]])
+def test_main_rejects_invalid_args_before_any_work(monkeypatch, argv):
+    import run_experiment
+
+    monkeypatch.setattr("sys.argv", ["run_experiment.py", *argv])
+    with pytest.raises(SystemExit):
+        run_experiment.main()
+
+
+def test_summarize_fully_failed_mode():
+    import pandas as pd
+    from run_experiment import summarize
+
+    df = pd.DataFrame([
+        {"key": "A", "preprocess": "original", "error": "", "cer": 0.2, "wer": 0.4, "t_ocr_s": 1.0,
+         **{f"match_{f}": 1.0 for f in FIELDS}},
+        {"key": "A", "preprocess": "clahe", "error": "ValueError()"},
+    ])
+    summary = summarize(df)
+    assert summary["clahe"]["n"] == 0 and summary["clahe"]["n_failed"] == 1 and summary["clahe"]["cer_mean"] is None
+    assert summary["original"]["n"] == 1 and summary["original"]["cer_std"] is None  # n=1 : NaN -> None

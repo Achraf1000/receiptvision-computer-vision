@@ -31,13 +31,14 @@ Chaque expérience doit préciser :
 
 Effet du prétraitement, ticket par ticket (CER comparé à l'image originale) :
 - gris + CLAHE améliore 40 tickets, en dégrade 49, en laisse 5 inchangés (écart médian +0.001) ;
-- le seuillage adaptatif améliore 18 tickets et en dégrade 75 (écart médian +0.041).
+- le seuillage adaptatif améliore 18 tickets, en dégrade 75, en laisse 1 inchangé (écart médian +0.041) ;
+- avec une tolérance de ±0.01 de CER : gris + CLAHE 26 mieux / 38 pire / 30 équivalents ; seuillage adaptatif 14 mieux / 70 pire / 10 équivalents.
 
 **Observations.**
 - Sur ces scans, l'image originale donne le meilleur CER moyen avec Tesseract.
-- Le prétraitement améliore une partie des tickets mais pas la majorité, ce qui va dans le sens de H1 (« pas nécessairement toutes les images »).
+- Le prétraitement améliore une partie des tickets mais pas la majorité (CLAHE : 40 sur 94 sans tolérance, 26 avec tolérance de ±0.01), ce qui va dans le sens de H1 (« pas nécessairement toutes les images »).
 - Le seuillage, avec un bloc fixe de 31 px, dégrade la plupart des images.
-- Le temps OCR est plus faible sur les images prétraitées. Il varie d'environ 15 % d'un run à l'autre sur la même machine.
+- Le temps OCR est plus faible sur les images prétraitées. `t_ocr_s` inclut l'écriture d'une image temporaire par pytesseract et le démarrage du processus Tesseract : l'écart peut donc refléter en partie les E/S de fichier sur des images à un seul canal.
 
 **Limites de la v0.**
 - Un seul moteur : PaddleOCR n'est pas encore branché.
