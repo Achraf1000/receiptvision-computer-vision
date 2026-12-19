@@ -30,6 +30,13 @@ Dans quelle mesure le prétraitement d'image influence-t-il les performances de 
 - Publier les versions de bibliothèques, modèles, partitions et graines.
 - Ne pas présenter les champs heuristiques comme fiables sans évaluation sur les annotations.
 
+## Décisions prises en cours de projet
+
+- **Source des données (12/12/2026).** La version `jsdnrs/ICDAR2019-SROIE` utilisée en v0 tronque le texte de chaque ligne à la première virgule (« 12, JALAN TAMPOI 7/4,… » devient « 12 ») ; 554 tickets d'entraînement sur 626 perdent ainsi une partie de leur adresse dans la référence, ce qui surestimait le CER. Nous utilisons désormais `rth/sroie-2019-v2` (téléchargement officiel ICDAR, doublons retirés : 626 train, 347 test), révision `ede4bd3`. Ses tickets n'ont pas d'identifiant : `data/manifests/sroie_v2_keys.csv` (produit par `src/sroie_manifest.py`) leur rend leur clé SROIE, ce qui conserve exactement la même partition de validation (94 tickets).
+- **Ordre de lecture de la référence.** SROIE annote libellé et montant comme deux segments séparés, dans un ordre qui n'est pas toujours celui de la lecture. Les segments de référence sont regroupés en lignes horizontales (de gauche à droite) avant le calcul du CER, comme le sont les sorties des moteurs OCR.
+- **Normalisation des champs** (`src/metrics.py`) : dates converties en AAAA-MM-JJ ; total au format « 0.00 » ; commerçant et adresse comparés sur leurs seuls lettres et chiffres, car les annotations alternent elles-mêmes « . » et « , ».
+- **Extraction des champs** : règles explicables (`src/extract_fields.py`), réglées uniquement sur la validation.
+
 ## Périmètre MVP et extensions
 
 **MVP obligatoire :** SROIE, Tesseract, PaddleOCR, trois conditions d'image (originale, CLAHE, seuillage), CER/WER, extraction de champs et interface Streamlit.
