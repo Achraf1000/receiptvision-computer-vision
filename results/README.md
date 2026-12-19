@@ -11,7 +11,66 @@ Chaque expérience doit préciser :
 - métriques (CER, WER, extraction, latence) ;
 - observations et limites.
 
-## v0 — Tesseract × prétraitements sur la validation
+## v1 — Tesseract × prétraitements sur la validation, référence corrigée
+
+| Élément | Valeur |
+|---|---|
+| Identifiant | `tesseract_psm6_val` ([`runs/tesseract_psm6_val.json`](runs/tesseract_psm6_val.json), par ticket : [`tables/tesseract_psm6_val.csv`](tables/tesseract_psm6_val.csv)) |
+| Date | 12/12/2026 |
+| Commit | `ccf9e4e` + modifications non commitées (`dirty: true`) : à relancer sur un arbre propre avant le rapport final |
+| Partition | val = les mêmes 94 tickets qu'en v0 ; **le test n'a pas été utilisé** |
+| Dataset | `rth/sroie-2019-v2`, révision `ede4bd3` (texte complet des lignes, voir `docs/methodology.md`) |
+| Moteur | Tesseract 5.5.0, `--oem 3 --psm 6`, langue `eng`, CPU |
+| Référence | segments SROIE regroupés en lignes dans l'ordre de lecture |
+| Extraction | règles v1 (`src/extract_fields.py`) ; dates en AAAA-MM-JJ, commerçant et adresse comparés sur lettres et chiffres |
+
+| Prétraitement | CER moyen ± σ | CER médian | WER moyen ± σ | Temps OCR moyen (s) | Exact-match company | date | address | total |
+|---|---|---|---|---|---|---|---|---|
+| original | **0.138 ± 0.120** | 0.107 | 0.391 ± 0.173 | 0.62 | 0.48 | 0.82 | 0.37 | 0.67 |
+| gris + CLAHE | 0.152 ± 0.135 | 0.121 | 0.427 ± 0.237 | 0.46 | 0.51 | 0.81 | 0.28 | 0.67 |
+| seuillage adaptatif | 0.215 ± 0.149 | 0.180 | 0.561 ± 0.230 | 0.43 | 0.37 | 0.79 | 0.17 | 0.66 |
+
+Extraction des champs appliquée au **texte de référence** (sans erreur d'OCR) : company 0.93, date 0.98, address 0.73, total 0.93. L'écart avec la ligne « original » ci-dessus mesure ce que coûtent les erreurs de l'OCR.
+
+Effet du prétraitement, ticket par ticket (CER comparé à l'image originale) :
+- avec une tolérance de ±0.01 de CER : gris + CLAHE 25 mieux / 33 équivalents / 36 pire ; seuillage adaptatif 13 mieux / 8 équivalents / 73 pire ;
+- sans tolérance : gris + CLAHE 43 / 4 / 47 (écart médian +0.001) ; seuillage adaptatif 17 / 0 / 77 (écart médian +0.041).
+
+**Observations.**
+- Corriger la référence divise le CER par près de deux (0.263 → 0.138) : en v0, Tesseract était pénalisé pour du texte absent de la référence tronquée.
+- Le classement des prétraitements ne change pas : l'image originale reste la meilleure en moyenne ; CLAHE aide une partie des tickets (H1) et donne le meilleur exact-match sur le commerçant.
+- Le temps OCR n'est pas comparable à celui de la v0 (charge de la machine différente) ; ne comparer les temps qu'au sein d'un même run.
+
+**Limites.** PaddleOCR est évalué dans la section suivante ; règles d'extraction réglées sur ces mêmes 94 tickets, donc optimistes tant que le test n'est pas passé ; résultats de **validation**.
+
+## v1 — PaddleOCR × prétraitements sur la validation
+
+| Élément | Valeur |
+|---|---|
+| Identifiant | `paddleocr_val` ([`runs/paddleocr_val.json`](runs/paddleocr_val.json), par ticket : [`tables/paddleocr_val.csv`](tables/paddleocr_val.csv)) |
+| Date | 12/12/2026 |
+| Commit | `ccf9e4e` + modifications non commitées (`dirty: true`) |
+| Partition | val = les mêmes 94 tickets |
+| Dataset | `rth/sroie-2019-v2`, révision `ede4bd3` |
+| Moteur | PaddleOCR 3.8.0 / PaddlePaddle 3.2.0, modèles `PP-OCRv5_mobile_det` + `en_PP-OCRv5_mobile_rec`, sans classification d'orientation ni redressement, CPU |
+| Extraction | mêmes règles v1 que pour Tesseract |
+
+| Prétraitement | CER moyen ± σ | CER médian | WER moyen ± σ | Temps OCR moyen (s) | Exact-match company | date | address | total |
+|---|---|---|---|---|---|---|---|---|
+| original | **0.040 ± 0.042** | 0.028 | 0.148 ± 0.093 | 3.42 | 0.77 | 0.98 | 0.61 | 0.86 |
+| gris + CLAHE | 0.048 ± 0.046 | 0.038 | 0.164 ± 0.095 | 3.27 | 0.74 | 0.98 | 0.57 | 0.88 |
+| seuillage adaptatif | 0.071 ± 0.073 | 0.046 | 0.236 ± 0.170 | 3.45 | 0.62 | 0.91 | 0.38 | 0.86 |
+
+Effet du prétraitement, ticket par ticket (±0.01 de CER) : gris + CLAHE 9 mieux / 58 équivalents / 27 pire ; seuillage adaptatif 7 mieux / 30 équivalents / 57 pire. Aucun ticket n'a un CER supérieur à 0.5 sur l'image originale.
+
+**Observations.**
+- PaddleOCR divise le CER par 3.4 par rapport à Tesseract (0.040 contre 0.138 sur l'image originale), au prix d'un temps OCR environ 5 fois plus long sur CPU (3.4 s contre 0.6 s).
+- Après OCR PaddleOCR, l'extraction se rapproche de son plafond mesuré sur le texte de référence (company 0.77 contre 0.93, date 0.98 contre 0.98, total 0.86 contre 0.93).
+- Avec ce moteur, le prétraitement n'apporte rien en moyenne : le détecteur appris est déjà robuste au contraste de ces scans.
+
+## v0 (obsolète) — Tesseract × prétraitements sur la validation
+
+> **Obsolète.** Ces chiffres ont été calculés avec une référence tronquée à la première virgule (`jsdnrs/ICDAR2019-SROIE`) : le CER est surestimé. Ils sont conservés pour la traçabilité ; les fichiers correspondants sont dans l'historique Git (commit `5b29800`).
 
 | Élément | Valeur |
 |---|---|

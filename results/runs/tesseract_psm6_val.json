@@ -1,6 +1,7 @@
 {
   "exp_id": "tesseract_psm6_val",
   "config": {
+    "engine": "tesseract",
     "split": "val",
     "modes": [
       "original",
@@ -11,11 +12,11 @@
     "limit": null,
     "confirm_test": false
   },
-  "started_at": "2026-11-30T21:23:52+00:00",
-  "finished_at": "2026-11-30T21:28:19+00:00",
+  "started_at": "2026-12-12T18:56:13+00:00",
+  "finished_at": "2026-12-12T18:58:41+00:00",
   "environment": {
-    "commit": "7881a1f2f409968f508cc089af1aa402eec64756",
-    "dirty": false,
+    "commit": "ccf9e4e8ad4615bc38a3ea8373fd063e61e50416",
+    "dirty": true,
     "python": "3.12.3",
     "tesseract": "5.5.0.20241111",
     "packages": {
@@ -25,8 +26,8 @@
       "datasets": "4.8.5",
       "pandas": "3.1.2"
     },
-    "dataset": "jsdnrs/ICDAR2019-SROIE",
-    "dataset_revision": "bffe40c26759f3376ec2b3ae9031dbba54cd587c",
+    "dataset": "rth/sroie-2019-v2",
+    "dataset_revision": "ede4bd3cd7e687bd5580d0e3f52cda1b4e9bac1c",
     "seed": 42,
     "val_fraction": 0.15
   },
@@ -34,47 +35,47 @@
     "adaptive_threshold": {
       "n": 94,
       "n_failed": 0,
-      "cer_mean": 0.33678883461835774,
-      "cer_std": 0.15096731624106122,
-      "cer_median": 0.3154101433855196,
-      "wer_mean": 0.6847911077044248,
-      "wer_std": 0.22725053799954975,
-      "wer_median": 0.6669965363681345,
-      "t_ocr_mean_s": 0.7815719148957795,
-      "exact_match_company": 0.09574468085106383,
-      "exact_match_date": 0.6702127659574468,
-      "exact_match_address": 0.0,
-      "exact_match_total": 0.5638297872340425
+      "cer_mean": 0.21500859174444947,
+      "cer_std": 0.14930749527427142,
+      "cer_median": 0.17968847050472297,
+      "wer_mean": 0.5608660690384164,
+      "wer_std": 0.2300270175371555,
+      "wer_median": 0.523580586080586,
+      "t_ocr_mean_s": 0.42876537444387025,
+      "exact_match_company": 0.3723404255319149,
+      "exact_match_date": 0.7872340425531915,
+      "exact_match_address": 0.17204301075268819,
+      "exact_match_total": 0.6595744680851063
     },
     "gray_clahe": {
       "n": 94,
       "n_failed": 0,
-      "cer_mean": 0.27852196162703197,
-      "cer_std": 0.14902989387431204,
-      "cer_median": 0.2441220702050398,
-      "wer_mean": 0.5575686268689755,
-      "wer_std": 0.24551554940843626,
-      "wer_median": 0.5197402597402597,
-      "t_ocr_mean_s": 0.8279549872336731,
-      "exact_match_company": 0.11702127659574468,
-      "exact_match_date": 0.7021276595744681,
-      "exact_match_address": 0.0,
-      "exact_match_total": 0.574468085106383
+      "cer_mean": 0.15162215865927814,
+      "cer_std": 0.13482190313683476,
+      "cer_median": 0.12099172785574869,
+      "wer_mean": 0.4270642861443392,
+      "wer_std": 0.23713344798975192,
+      "wer_median": 0.3781779661016949,
+      "t_ocr_mean_s": 0.45541605212913944,
+      "exact_match_company": 0.5106382978723404,
+      "exact_match_date": 0.8085106382978723,
+      "exact_match_address": 0.27956989247311825,
+      "exact_match_total": 0.6702127659574468
     },
     "original": {
       "n": 94,
       "n_failed": 0,
-      "cer_mean": 0.2631058136652416,
-      "cer_std": 0.13759797322733594,
-      "cer_median": 0.2332159210989785,
-      "wer_mean": 0.5182370387227087,
-      "wer_std": 0.18411826591829103,
-      "wer_median": 0.48952550151750684,
-      "t_ocr_mean_s": 1.0925091074499738,
-      "exact_match_company": 0.19148936170212766,
-      "exact_match_date": 0.6914893617021277,
-      "exact_match_address": 0.0,
-      "exact_match_total": 0.5638297872340425
+      "cer_mean": 0.13764214342184666,
+      "cer_std": 0.11987166301780099,
+      "cer_median": 0.10686050673644631,
+      "wer_mean": 0.3907406356136443,
+      "wer_std": 0.1733791469424225,
+      "wer_median": 0.34789915966386553,
+      "t_ocr_mean_s": 0.619135495748351,
+      "exact_match_company": 0.4787234042553192,
+      "exact_match_date": 0.8191489361702128,
+      "exact_match_address": 0.3655913978494624,
+      "exact_match_total": 0.6702127659574468
     }
   }
 }

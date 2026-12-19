@@ -1,0 +1,81 @@
+{
+  "exp_id": "tesseract_psm6_test",
+  "config": {
+    "engine": "tesseract",
+    "split": "test",
+    "modes": [
+      "original",
+      "gray_clahe",
+      "adaptive_threshold"
+    ],
+    "psm": 6,
+    "limit": null,
+    "confirm_test": true
+  },
+  "started_at": "2026-12-12T19:12:29+00:00",
+  "finished_at": "2026-12-12T19:22:57+00:00",
+  "environment": {
+    "commit": "ccf9e4e8ad4615bc38a3ea8373fd063e61e50416",
+    "dirty": true,
+    "python": "3.12.3",
+    "tesseract": "5.5.0.20241111",
+    "packages": {
+      "opencv-python": "4.14.0.94",
+      "pytesseract": "0.3.13",
+      "jiwer": "4.0.0",
+      "datasets": "4.8.5",
+      "pandas": "3.1.2"
+    },
+    "dataset": "rth/sroie-2019-v2",
+    "dataset_revision": "ede4bd3cd7e687bd5580d0e3f52cda1b4e9bac1c",
+    "seed": 42,
+    "val_fraction": 0.15
+  },
+  "summary": {
+    "adaptive_threshold": {
+      "n": 347,
+      "n_failed": 0,
+      "cer_mean": 0.1975603334669964,
+      "cer_std": 0.11895037455509104,
+      "cer_median": 0.16984924623115577,
+      "wer_mean": 0.5395823387615536,
+      "wer_std": 0.211353969835713,
+      "wer_median": 0.5029239766081871,
+      "t_ocr_mean_s": 0.47558736167136867,
+      "exact_match_company": 0.3631123919308357,
+      "exact_match_date": 0.6714697406340058,
+      "exact_match_address": 0.17002881844380405,
+      "exact_match_total": 0.6311239193083573
+    },
+    "gray_clahe": {
+      "n": 347,
+      "n_failed": 0,
+      "cer_mean": 0.15092584163243042,
+      "cer_std": 0.11229675610691033,
+      "cer_median": 0.11919831223628692,
+      "wer_mean": 0.42165524572743457,
+      "wer_std": 0.20652784823018605,
+      "wer_median": 0.37267080745341613,
+      "t_ocr_mean_s": 0.5051703861691809,
+      "exact_match_company": 0.4438040345821326,
+      "exact_match_date": 0.7752161383285303,
+      "exact_match_address": 0.2507204610951009,
+      "exact_match_total": 0.6657060518731989
+    },
+    "original": {
+      "n": 347,
+      "n_failed": 0,
+      "cer_mean": 0.16893371096984353,
+      "cer_std": 0.18849677848336452,
+      "cer_median": 0.11377245508982035,
+      "wer_mean": 0.4106674451578292,
+      "wer_std": 0.20326527812843462,
+      "wer_median": 0.35514018691588783,
+      "t_ocr_mean_s": 0.726556938044963,
+      "exact_match_company": 0.41786743515850144,
+      "exact_match_date": 0.7377521613832853,
+      "exact_match_address": 0.2881844380403458,
+      "exact_match_total": 0.6426512968299711
+    }
+  }
+}

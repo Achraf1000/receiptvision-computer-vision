@@ -1,0 +1,82 @@
+{
+  "exp_id": "paddleocr_test",
+  "config": {
+    "engine": "paddleocr",
+    "split": "test",
+    "modes": [
+      "original",
+      "gray_clahe",
+      "adaptive_threshold"
+    ],
+    "psm": 6,
+    "limit": null,
+    "confirm_test": true
+  },
+  "started_at": "2026-12-12T19:39:32+00:00",
+  "finished_at": "2026-12-12T20:35:07+00:00",
+  "environment": {
+    "commit": "ccf9e4e8ad4615bc38a3ea8373fd063e61e50416",
+    "dirty": true,
+    "python": "3.12.3",
+    "tesseract": "5.5.0.20241111",
+    "paddleocr": "paddleocr 3.8.0 / paddlepaddle 3.2.0 / PP-OCRv5_mobile_det + en_PP-OCRv5_mobile_rec",
+    "packages": {
+      "opencv-python": "4.14.0.94",
+      "pytesseract": "0.3.13",
+      "jiwer": "4.0.0",
+      "datasets": "4.8.5",
+      "pandas": "3.1.2"
+    },
+    "dataset": "rth/sroie-2019-v2",
+    "dataset_revision": "ede4bd3cd7e687bd5580d0e3f52cda1b4e9bac1c",
+    "seed": 42,
+    "val_fraction": 0.15
+  },
+  "summary": {
+    "adaptive_threshold": {
+      "n": 347,
+      "n_failed": 0,
+      "cer_mean": 0.07842786368758137,
+      "cer_std": 0.0735774711352871,
+      "cer_median": 0.057057057057057055,
+      "wer_mean": 0.2324505678368959,
+      "wer_std": 0.166532883498225,
+      "wer_median": 0.18072289156626506,
+      "t_ocr_mean_s": 3.248323177798015,
+      "exact_match_company": 0.6109510086455331,
+      "exact_match_date": 0.9193083573487032,
+      "exact_match_address": 0.3804034582132565,
+      "exact_match_total": 0.7982708933717579
+    },
+    "gray_clahe": {
+      "n": 347,
+      "n_failed": 0,
+      "cer_mean": 0.05646527472933037,
+      "cer_std": 0.049015025371912685,
+      "cer_median": 0.04428571428571428,
+      "wer_mean": 0.16879633879586836,
+      "wer_std": 0.10550743975669853,
+      "wer_median": 0.14814814814814814,
+      "t_ocr_mean_s": 3.047044175505901,
+      "exact_match_company": 0.7953890489913544,
+      "exact_match_date": 0.9394812680115274,
+      "exact_match_address": 0.5821325648414986,
+      "exact_match_total": 0.8328530259365994
+    },
+    "original": {
+      "n": 347,
+      "n_failed": 0,
+      "cer_mean": 0.04929804746486242,
+      "cer_std": 0.04494378037082007,
+      "cer_median": 0.03826955074875208,
+      "wer_mean": 0.1579902509316652,
+      "wer_std": 0.1036636503872935,
+      "wer_median": 0.13636363636363635,
+      "t_ocr_mean_s": 3.186179019883141,
+      "exact_match_company": 0.7694524495677233,
+      "exact_match_date": 0.930835734870317,
+      "exact_match_address": 0.5734870317002881,
+      "exact_match_total": 0.8328530259365994
+    }
+  }
+}
