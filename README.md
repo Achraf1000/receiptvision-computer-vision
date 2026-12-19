@@ -1,236 +1,127 @@
-# ReceiptVision — OCR intelligent et extraction d'informations à partir de tickets de caisse
+# ReceiptVision — OCR et extraction d'informations à partir de tickets de caisse
 
-> **Projet académique de Computer Vision** — dépôt initial de cadrage et de démarrage.
+> Projet académique de **Computer Vision** — **Med Aziz Yahyaoui, Achraf Abdelhedi, Wael Louati**.
+> Version finale : pipeline complet, deux moteurs OCR, évaluation unique sur le test officiel SROIE, application Streamlit avec tableau de bord.
 
-## 1. Contexte et problématique
+## 1. Problématique
 
-Les tickets de caisse sont souvent photographiés ou numérisés avec des défauts : faible résolution, flou, contraste insuffisant, rotation, pliures ou éclairage irrégulier. Ces défauts dégradent la détection et la reconnaissance du texte et rendent l'extraction automatique d'informations peu fiable.
+Les tickets de caisse scannés ou photographiés présentent faible contraste, flou, plis et impression thermique pâle, ce qui dégrade l'OCR et l'extraction automatique d'informations.
 
-**Problématique :** dans quelle mesure les techniques de prétraitement d'image et le choix du moteur OCR influencent-ils la reconnaissance du texte et l'extraction d'informations clés à partir de tickets de caisse ? Peut-on améliorer les résultats par une adaptation ciblée d'un modèle de reconnaissance de caractères ?
+**Question :** dans quelle mesure le prétraitement d'image et le choix du moteur OCR influencent-ils la transcription et l'extraction des champs clés (commerçant, date, adresse, total) d'un ticket ?
 
-## 2. Objectif général
+- **H1** — le prétraitement améliore certains tickets, pas nécessairement tous.
+- **H2** — le meilleur moteur se décide sur le CER, le WER et le temps, mesurés sur les mêmes tickets.
 
-Concevoir une application locale qui reçoit l'image d'un ticket, améliore sa qualité, reconnaît le texte, repère les zones textuelles et extrait quelques champs utiles. Le projet mettra l'accent sur une comparaison expérimentale reproductible, et pas uniquement sur l'intégration d'une API ou d'un modèle pré-entraîné.
-
-### Objectifs spécifiques
-
-- Étudier les défauts visuels présents dans les images de tickets.
-- Implémenter plusieurs variantes de prétraitement avec OpenCV.
-- Comparer au minimum deux moteurs OCR : Tesseract 5 et PaddleOCR (version 3.x, modèle PP-OCR configuré et versionné dans le rapport).
-- Étudier l'effet du prétraitement sur les résultats de chaque moteur.
-- Extraire des champs clés : nom du commerçant, date, adresse et montant total, en distinguant les champs reconnus automatiquement des champs non trouvés.
-- En fonction des ressources disponibles, entraîner ou affiner un petit reconnaisseur CRNN (CNN + BiLSTM + CTC) sur des crops de mots issus des annotations SROIE.
-- Construire une démonstration Streamlit permettant de téléverser un ticket, visualiser les résultats et exporter les données.
-
-## 3. Approche envisagée
-
-### Pipeline cible
-
-1. **Entrée** : image JPG/PNG d'un ticket de caisse.
-2. **Prétraitement** : image originale, niveaux de gris + CLAHE, débruitage et seuillage adaptatif. La correction d'inclinaison sera ajoutée si elle est stable sur le dataset.
-3. **Détection et reconnaissance** : Tesseract 5 et PaddleOCR sont les deux références de départ. Les coordonnées des zones reconnues seront conservées pour l'affichage.
-4. **Extraction post-OCR** : règles et expressions régulières pour proposer les champs commerçant, date, adresse et total. Les prédictions seront évaluées séparément de la reconnaissance brute.
-5. **Contribution expérimentale** : génération de crops à partir des polygones SROIE et étude d'un CRNN entraîné/affiné avec une fonction CTC. Cette étape sera priorisée après validation des baselines.
-6. **Application** : interface Streamlit, visualisation des zones, texte extrait et export JSON/CSV.
-
-### Question expérimentale principale
-
-**Quel couple (moteur OCR, prétraitement) donne le meilleur compromis entre qualité de transcription, qualité d'extraction des champs et temps d'exécution ?**
-
-### Expériences minimales
-
-| Expérience | Moteur | Entrée | Mesures |
-|---|---|---|---|
-| E1 — baseline | Tesseract 5 | Image originale | CER, WER, temps/image |
-| E2 — baseline | PaddleOCR | Image originale | CER, WER, temps/image |
-| E3 — ablation prétraitement | Tesseract + PaddleOCR | Gris/CLAHE | CER, WER, temps/image |
-| E4 — ablation prétraitement | Tesseract + PaddleOCR | Seuillage adaptatif | CER, WER, temps/image |
-| E5 — extraction | meilleur pipeline | Sortie OCR | exact-match par champ, F1 si pertinent |
-| E6 — extension | CRNN adapté | Crops annotés | CER, WER sur le même ensemble de test |
-
-Les images doivent être réparties **par ticket**, jamais par crop, pour éviter qu'un même ticket se retrouve à la fois dans l'entraînement et dans le test. Les partitions officielles du dataset seront conservées lorsqu'elles sont disponibles ; sinon, une partition fixe avec graine documentée sera créée et ses identifiants publiés.
-
-## 4. Dataset
-
-### Dataset principal : ICDAR 2019 SROIE
-
-- Environ **987 images de tickets en anglais** dans la version nettoyée référencée ci-dessous.
-- Annotations de texte avec polygones/boîtes et transcriptions.
-- Champs clés annotés : entreprise, date, adresse et total.
-- Les tickets présentent des difficultés réalistes : faible qualité d'impression, basse résolution, plis et distorsions.
-- Source : [SROIE — version nettoyée sur Hugging Face](https://huggingface.co/datasets/jsdnrs/ICDAR2019-SROIE).
-- Dépôt de documentation et corrections : [jsdnrs/ICDAR2019-SROIE](https://github.com/jsdnrs/ICDAR2019-SROIE).
-- La version référencée indique une licence **CC BY 4.0**. Vérifier la licence et les conditions de la version effectivement téléchargée avant toute redistribution ; citer le dataset et ses auteurs.
-
-**Limite importante :** SROIE contient des tickets en anglais provenant de Malaisie. Les performances ne pourront donc pas être généralisées automatiquement aux tickets tunisiens en français ou en arabe. Une petite collection de démonstration locale peut être ajoutée uniquement avec autorisation, anonymisation et sans la publier sur GitHub.
-
-### Extension éventuelle : CORD
-
-CORD comprend 1 000 tickets (800 entraînement, 100 validation, 100 test), avec des annotations de mots et des labels sémantiques plus détaillés. Les tickets sont principalement indonésiens. Il est proposé comme extension pour tester la robustesse du pipeline, pas comme dataset obligatoire du MVP : [dépôt officiel CORD](https://github.com/clovaai/cord).
-
-## 5. Métriques d'évaluation
-
-- **CER (Character Error Rate)** : taux d'erreur au niveau caractère.
-- **WER (Word Error Rate)** : taux d'erreur au niveau mot.
-- **Exact-match par champ** : proportion de champs (commerçant, date, adresse, total) correctement extraits après normalisation documentée.
-- **Precision / Recall / F1** : à utiliser pour l'extraction de champs si les prédictions sont comparées aux annotations champ par champ.
-- **Temps moyen par image** : compromis qualité/vitesse.
-- En option, **IoU / précision-rappel des régions** si l'équipe met en place une évaluation des boîtes détectées par rapport aux polygones de référence.
-
-Les résultats seront présentés dans des tableaux et graphiques, avec les erreurs fréquentes et des exemples qualitatifs. Aucun score ne sera annoncé avant l'exécution réelle des expériences.
-
-## 6. Technologies envisagées
-
-- Python 3.10 ou 3.11
-- OpenCV, NumPy, Pillow, Pandas, Matplotlib
-- Tesseract OCR 5 et pytesseract
-- PaddleOCR 3.x / PaddlePaddle (installation séparée selon CPU/GPU)
-- PyTorch pour l'expérimentation CRNN
-- Streamlit pour l'application de démonstration
-- jiwer pour CER/WER
-- Git et GitHub pour le travail collaboratif
-
-## 7. Organisation du dépôt
+## 2. Ce que fait le projet
 
 ```text
-receiptvision-computer-vision/
-├── README.md
-├── requirements.txt
-├── requirements-paddle.txt
-├── requirements-training.txt
-├── .gitignore
-├── data/README.md
-├── notebooks/01_dataset_exploration.ipynb
-├── src/
-│   ├── app.py
-│   ├── config.py
-│   ├── data_preprocessing.py
-│   ├── ocr_tesseract.py
-│   ├── extract_fields.py
-│   ├── metrics.py
-│   ├── sroie.py
-│   ├── run_experiment.py
-│   └── models/
-│       ├── README.md
-│       └── crnn.py
-├── tests/
-│   ├── test_preprocessing.py
-│   ├── test_metrics.py
-│   └── test_pipeline.py
-├── models/README.md
-├── results/
-│   ├── README.md
-│   ├── runs/
-│   └── tables/
-└── docs/
-    ├── methodology.md
-    ├── references.md
-    └── superpowers/plans/
+image JPG/PNG → prétraitement (OpenCV) → OCR (Tesseract 5 | PaddleOCR PP-OCRv5) → extraction des 4 champs → évaluation / démo
 ```
 
-## 8. Installation et exécution prévisionnelles
+| Étape | Implémentation | Fichier |
+|---|---|---|
+| Données | ICDAR 2019 SROIE, version officielle v2 (`rth/sroie-2019-v2`), téléchargée automatiquement ; partition train 532 / val 94 / test 347, par ticket | `src/sroie.py`, `data/manifests/sroie_v2_keys.csv` |
+| Prétraitement | original · niveaux de gris + CLAHE · seuillage adaptatif | `src/data_preprocessing.py` |
+| OCR | Tesseract 5 (`--oem 3 --psm 6`) ; PaddleOCR 3.8 (`PP-OCRv5_mobile_det` + `en_PP-OCRv5_mobile_rec`), segments regroupés en lignes | `src/ocr_tesseract.py`, `src/ocr_paddle.py` |
+| Extraction | règles explicables : en-tête → commerçant, code postal → adresse, mots-clés TOTAL → montant, dates normalisées AAAA-MM-JJ | `src/extract_fields.py` |
+| Métriques | CER, WER (jiwer), exact-match par champ après normalisation, temps OCR par image | `src/metrics.py` |
+| Expériences | runner reproductible : métadonnées (commit, versions, révision du dataset) + résultats par ticket | `src/run_experiment.py`, `results/` |
+| Démo | application Streamlit (lecture d'un ticket) + page « Tableau de bord » (statistiques de tous les runs) | `src/app.py`, `src/pages/1_Tableau_de_bord.py` |
+| Tests | 36 tests automatisés (prétraitement, métriques, extraction, pipeline, PaddleOCR, tableau de bord) | `tests/` |
 
-### 8.1 Créer l'environnement
+## 3. Résultats finaux (test officiel, 347 tickets, configuration figée sur la validation)
+
+| Moteur | Prétraitement | CER moyen | CER médian | WER | Temps OCR / image (CPU) | Commerçant | Date | Adresse | Total |
+|---|---|---|---|---|---|---|---|---|---|
+| Tesseract 5 | original | 0.169 | 0.114 | 0.411 | 0.73 s | 0.42 | 0.74 | 0.29 | 0.64 |
+| Tesseract 5 | gris + CLAHE | 0.151 | 0.119 | 0.422 | 0.51 s | 0.44 | 0.78 | 0.25 | 0.67 |
+| Tesseract 5 | seuillage adaptatif | 0.198 | 0.170 | 0.540 | 0.48 s | 0.36 | 0.67 | 0.17 | 0.63 |
+| PaddleOCR | **original** | **0.049** | **0.038** | **0.158** | 3.19 s | 0.77 | 0.93 | 0.57 | 0.83 |
+| PaddleOCR | gris + CLAHE | 0.056 | 0.044 | 0.169 | 3.05 s | 0.80 | 0.94 | 0.58 | 0.83 |
+| PaddleOCR | seuillage adaptatif | 0.078 | 0.057 | 0.232 | 3.25 s | 0.61 | 0.92 | 0.38 | 0.80 |
+
+Extraction appliquée au **texte de référence** (sans erreur d'OCR), même règles : commerçant 0.90, date 0.98, adresse 0.73, total 0.88.
+
+**Conclusions.**
+- **H2** : PaddleOCR fait environ 3 fois moins d'erreurs de caractères que Tesseract (0.049 contre 0.151), pour un temps OCR 4 à 6 fois plus long sur CPU (3.2 s contre 0.5–0.7 s).
+- **H1** : le prétraitement aide une partie des tickets seulement. Avec Tesseract, CLAHE améliore 98 tickets et en dégrade 109 ; il sauve 11 des 18 tickets presque illisibles (CER > 0.5 → < 0.3), d'où son meilleur CER moyen. Le seuillage adaptatif en dégrade 237 sur 347. Avec PaddleOCR, l'image originale reste la meilleure.
+- **Extraction** : avec PaddleOCR, les scores se rapprochent du plafond mesuré sur le texte exact ; la qualité de l'OCR est le principal facteur limitant.
+- **Données** : la première source utilisée (`jsdnrs/ICDAR2019-SROIE`) tronquait le texte des lignes à la première virgule (554 tickets d'entraînement sur 626), ce qui doublait le CER mesuré. Le projet utilise la version officielle v2, avec les clés de ticket retrouvées.
+
+Détails, résultats de validation et métadonnées : [`results/README.md`](results/README.md) ; décisions de méthode : [`docs/methodology.md`](docs/methodology.md) ; éléments du rapport : [`docs/rapport_elements.md`](docs/rapport_elements.md).
+
+## 4. Installation
+
+Prérequis : Python 3.10–3.12 et **Tesseract 5** installé sur la machine.
 
 ```bash
 python -m venv .venv
-```
-
-Windows :
-```powershell
-.venv\Scripts\activate
-```
-
-Linux/macOS :
-```bash
-source .venv/bin/activate
-```
-
-Puis :
-```bash
+# Windows PowerShell : .venv\Scripts\Activate.ps1      Linux/macOS : source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+pip install -r requirements-paddle.txt   # PaddleOCR (CPU) ; modèles ~13 Mo téléchargés au 1er appel
 ```
 
-Pour expérimenter le CRNN, installer séparément PyTorch avec la commande adaptée à votre CPU/GPU, puis consulter `requirements-training.txt`. Pour PaddleOCR, suivre `requirements-paddle.txt` et la documentation PaddlePaddle.
+Tesseract : Windows → installeur Tesseract 5 (détecté automatiquement dans `C:\Program Files\Tesseract-OCR`, sinon variable `TESSERACT_CMD`) ; Ubuntu → `sudo apt-get install tesseract-ocr tesseract-ocr-eng` ; macOS → `brew install tesseract`. Vérifier : `tesseract --version`.
 
-### 8.2 Installer Tesseract
-
-Le paquet Python `pytesseract` ne suffit pas : le moteur Tesseract doit aussi être installé sur la machine et accessible dans le `PATH`.
-
-- Windows : installer une distribution Tesseract 5 et ajouter son dossier d'installation au `PATH`.
-- Ubuntu/Debian : `sudo apt-get install tesseract-ocr tesseract-ocr-eng`
-- macOS : `brew install tesseract`
-
-Vérifier : `tesseract --version`.
-
-### 8.3 Lancer la démonstration
+## 5. Validation technique — commandes
 
 ```bash
-streamlit run src/app.py
-```
-
-Le prototype initial utilise Tesseract. L'adaptateur PaddleOCR et la boucle d'entraînement CRNN complète seront ajoutés progressivement ; une architecture CRNN de départ est fournie dans `src/models/crnn.py`. Les étapes d'installation PaddleOCR dépendent de la version de PaddlePaddle et du matériel : voir [la documentation officielle](https://www.paddleocr.ai/main/en/).
-
-## 9. Répartition indicative du travail (3–4 étudiants)
-
-- **Membre 1 — Dataset & analyse** : téléchargement local, contrôle des annotations, exploration, préparation des partitions et documentation.
-- **Membre 2 — Traitement d'image** : prétraitement OpenCV, variantes expérimentales, tests visuels et ablations.
-- **Membre 3 — OCR & évaluation** : intégration Tesseract/PaddleOCR, métriques CER/WER, extraction des champs et analyse des erreurs.
-- **Membre 4 — Application & intégration** : interface Streamlit, visualisation, export, tests, intégration finale et démonstration.
-
-À 3 étudiants, regrouper les rôles « dataset » et « application » ou « évaluation » selon les compétences. Tous les membres doivent contribuer au code et aux commits.
-
-## 10. Jalons proposés
-
-1. **Jalon 1 — Validation du sujet** : dépôt initial, accès au dataset, vérification des annotations et environnement reproductible.
-2. **Jalon 2 — Baselines** : premier résultat Tesseract et PaddleOCR sur un petit échantillon.
-3. **Jalon 3 — Prétraitement** : comparaison des variantes et génération des résultats quantitatifs.
-4. **Jalon 4 — Extraction** : extraction des champs clés et évaluation dédiée.
-5. **Jalon 5 — Adaptation CRNN** : crops, entraînement/affinage et comparaison si le temps et le matériel le permettent.
-6. **Jalon 6 — Application & rapport** : interface, tests, analyse critique, références et reproductibilité.
-
-## 11. Membres du groupe
-
-À compléter après confirmation des membres :
-
-- [Nom et prénom — Membre 1]
-- [Nom et prénom — Membre 2]
-- [Nom et prénom — Membre 3]
-- [Nom et prénom — Membre 4, si applicable]
-
-## 12. État du projet — version 0
-
-La **version 0** est un pipeline de bout en bout, volontairement basique :
-
-- chargement de SROIE depuis Hugging Face (cache local `data/raw/hf_cache/`, non versionné) et partition **val = 15 % du train officiel, graine 42, au niveau du ticket** ; le test officiel reste réservé à l'évaluation finale ;
-- trois prétraitements (original, gris + CLAHE, seuillage adaptatif) ;
-- Tesseract 5 en un seul appel par image (texte reconstruit ligne par ligne, latence de l'appel OCR mesurée séparément du prétraitement) ;
-- CER/WER après normalisation documentée dans `src/metrics.py` (NFKC, majuscules, espaces) ;
-- extraction heuristique de base des champs et exact-match par champ ;
-- démonstration Streamlit (`streamlit run src/app.py`).
-
-Lancer l'expérience v0 (E1, E3, E4 et E5 pour Tesseract) sur la validation :
-
-```bash
-python src/run_experiment.py --split val
+# 1. Tests automatisés (36 tests)
 pytest -q
+
+# 2. Application : lecture d'un ticket + tableau de bord
+streamlit run src/app.py
+#   → téléverser un ticket JPG/PNG, choisir le moteur (Tesseract / PaddleOCR) et le prétraitement ;
+#     l'application affiche les zones détectées, le texte, les 4 champs (trouvé / non trouvé) et l'export JSON.
+#   → page « Tableau de bord » : CER, temps, champs exacts, qualité de lecture et effet du prétraitement pour chaque run.
+
+# 3. Reproduire une expérience (le dataset SROIE v2 est téléchargé au 1er lancement dans data/raw/, non versionné)
+python src/run_experiment.py --split val                       # Tesseract × 3 prétraitements, 94 tickets
+python src/run_experiment.py --engine paddleocr --split val    # PaddleOCR × 3 prétraitements
+python src/run_experiment.py --engine paddleocr --split test --confirm-test   # test : évaluation finale uniquement
 ```
 
-Sur Windows, Tesseract est détecté automatiquement dans `C:\Program Files\Tesseract-OCR` ; sinon définir la variable `TESSERACT_CMD`.
+Chaque run écrit `results/runs/<id>.json` (configuration, versions, commit, résumé) et `results/tables/<id>.csv` (une ligne par ticket et par prétraitement). Le texte extrait, qui peut contenir des noms de personnes, reste dans `results/predictions/` (non versionné).
 
-**Fonctionnalités manquantes, prévues pour les versions suivantes** (détail dans `docs/superpowers/plans/2026-11-30-receiptvision-realisation.md`) :
+## 6. Organisation du dépôt
 
-1. adaptateur PaddleOCR 3.x (E2 et seconde moitié de E3/E4) ;
-2. extraction améliorée : commerçant, adresse (non extraite en v0), total sur la ligne suivante, dates normalisées ;
-3. précision / rappel / F1 par champ et évaluation de l'extraction sur le texte de référence ;
-4. agrégation des runs, figures, analyse par image de l'effet du prétraitement (H1) et analyse d'erreurs ;
-5. réglage sur val du `psm` Tesseract et du `blockSize` du seuillage, puis gel et évaluation unique sur test ;
-6. application : choix du moteur, statut « trouvé / non trouvé », export CSV ;
-7. extension CRNN (crops de lignes, entraînement CTC, comparaison E6 au niveau des crops).
+```text
+├── src/
+│   ├── app.py                    # application Streamlit
+│   ├── pages/1_Tableau_de_bord.py
+│   ├── config.py                 # chemins, graine, dataset et révision
+│   ├── sroie.py, sroie_manifest.py
+│   ├── data_preprocessing.py
+│   ├── ocr_tesseract.py, ocr_paddle.py
+│   ├── extract_fields.py, metrics.py
+│   ├── run_experiment.py
+│   └── models/crnn.py            # architecture CRNN (extension, non entraînée)
+├── tests/                        # pytest
+├── data/manifests/               # correspondance ticket ↔ clé SROIE (versionnée) ; data/raw/ non versionné
+├── results/                      # runs/*.json, tables/*.csv, README.md
+├── docs/                         # méthodologie, éléments du rapport, présentations, plan de travail
+└── notebooks/01_dataset_exploration.ipynb
+```
 
-Les datasets et poids volumineux ne doivent pas être committés.
+## 7. Membres et responsabilités
 
-## 13. Références
+| Membre | Responsabilité principale |
+|---|---|
+| **Med Aziz Yahyaoui** | Dataset et annotations : exploration, contrôle des annotations, partitions, documentation des données |
+| **Achraf Abdelhedi** | Computer Vision et prétraitement : pipeline OpenCV, CLAHE, seuillage, expériences |
+| **Wael Louati** | OCR et application : intégration Tesseract / PaddleOCR, extraction des champs, Streamlit, export |
 
-Voir [`docs/references.md`](docs/references.md) et [`docs/methodology.md`](docs/methodology.md).
+Plan de travail : [`docs/team-work-plan.md`](docs/team-work-plan.md).
+
+## 8. Limites et perspectives
+
+- Règles d'extraction réglées sur les 94 tickets de validation (scores du test légèrement inférieurs, comme attendu).
+- Tickets malaisiens en anglais uniquement : pas de généralisation directe aux tickets français ou arabes.
+- Exact-match strict : une seule erreur de caractère suffit à rater un champ.
+- **CRNN non entraîné** (architecture dans `src/models/crnn.py`) : GPU de 4 Go et connexion trop limitée pour installer PyTorch CUDA. Perspective : l'entraîner sur les 28 709 lignes annotées du train.
+- Autres pistes : choix du prétraitement image par image, modèles de mise en page (LayoutLM, Donut).
+
+## 9. Données et licence
+
+ICDAR 2019 SROIE, licence CC BY 4.0 — Huang *et al.*, « ICDAR2019 Competition on Scanned Receipt OCR and Information Extraction », ICDAR 2019, [doi:10.1109/ICDAR.2019.00244](https://doi.org/10.1109/ICDAR.2019.00244). Aucune image de ticket n'est versionnée dans ce dépôt. Références : [`docs/references.md`](docs/references.md).
