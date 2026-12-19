@@ -32,7 +32,7 @@ def test_ocr_failure_is_recorded_not_fatal():
 def test_empty_ocr_and_metric_errors(monkeypatch):
     import run_experiment
 
-    monkeypatch.setattr(run_experiment, "run_tesseract", lambda image, psm: {"text": "", "elapsed_s": 0.1})
+    monkeypatch.setattr(run_experiment, "run_tesseract", lambda image, psm=6: {"text": "", "elapsed_s": 0.1})
     image = np.zeros((10, 10, 3), np.uint8)
     row = evaluate_receipt({"key": "K", "image": image, "reference": "TOTAL 9.00", "entities": {"total": "9.00"}}, "original", psm=6)
     assert row["error"] == "" and row["cer"] == 1.0
@@ -54,7 +54,7 @@ def test_ocr_error_is_recorded(monkeypatch):
     import pytesseract
     import run_experiment
 
-    def boom(image, psm):
+    def boom(image, psm=6):
         raise pytesseract.TesseractError(1, "boom")
 
     monkeypatch.setattr(run_experiment, "run_tesseract", boom)

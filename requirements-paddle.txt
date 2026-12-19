@@ -1,4 +1,4 @@
-# Dépendance complémentaire facultative pour le moteur PaddleOCR.
-# Installer d'abord la version de PaddlePaddle adaptée au système/CPU/GPU :
-# https://www.paddleocr.ai/main/en/installation.html
-paddleocr>=3.0,<4.0
+# Dépendance complémentaire pour le moteur PaddleOCR (versions utilisées pour les résultats publiés).
+# Modèles fixés dans src/ocr_paddle.py : PP-OCRv5_mobile_det + en_PP-OCRv5_mobile_rec (~13 Mo, téléchargés au 1er appel).
+paddlepaddle==3.2.0
+paddleocr==3.8.0

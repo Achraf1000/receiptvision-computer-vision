@@ -35,3 +35,16 @@ def test_field_match():
     assert field_match("company", "Book Ta .K", "BOOK  TA .K")
     assert not field_match("date", "25/12/2018", None)
     assert not field_match("total", None, None)  # pas de vérité terrain : jamais un succès
+
+
+def test_normalize_date_iso():
+    assert normalize_field("date", "25/12/2018") == normalize_field("date", "25-12-18") == "2018-12-25"
+    assert normalize_field("date", "12 MAR 2018") == normalize_field("date", "12-MAR-18") == "2018-03-12"
+    assert normalize_field("date", "2018-03-12") == "2018-03-12"
+    assert normalize_field("date", "garbage") == "GARBAGE"
+
+
+def test_company_and_address_ignore_spacing():
+    # Le découpage en lignes change l'espacement autour des virgules : il n'est pas compté comme une erreur.
+    assert field_match("address", "27, JALAN DEDAP 13, TAMAN JOHOR JAYA", "27,JALAN DEDAP 13, TAMAN JOHOR JAYA")
+    assert not field_match("address", "27, JALAN DEDAP 13", "27, JALAN DEDAP 15")

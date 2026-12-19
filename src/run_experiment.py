@@ -1,6 +1,7 @@
-"""Expérience v0 : Tesseract × prétraitements sur SROIE -> CER/WER, latence, exact-match des champs.
+"""Expérience : moteur OCR (Tesseract ou PaddleOCR) × prétraitements sur SROIE -> CER/WER, latence, exact-match des champs.
 
-Exemple : python src/run_experiment.py --split val --limit 20
+Exemples : python src/run_experiment.py --split val --limit 20
+           python src/run_experiment.py --engine paddleocr --split val
 Sorties : results/tables/<exp_id>.csv (par image) et results/runs/<exp_id>.json (métadonnées + résumé).
 """
 from __future__ import annotations
@@ -16,7 +17,7 @@ from importlib.metadata import version
 import pandas as pd
 import pytesseract
 
-from config import FIELDS, PREPROCESS_MODES, RESULTS_DIR, ROOT_DIR, SEED, SROIE_REPO, VAL_FRACTION
+from config import FIELDS, PREPROCESS_MODES, RESULTS_DIR, ROOT_DIR, SEED, SROIE_REPO, SROIE_REVISION, VAL_FRACTION
 from data_preprocessing import preprocess_image
 from extract_fields import extract_key_fields
 from metrics import field_match, normalize_field, text_metrics
@@ -24,14 +25,22 @@ from ocr_tesseract import run_tesseract
 from sroie import iter_sroie
 
 
-def evaluate_receipt(receipt: dict, mode: str, psm: int) -> dict:
+def run_ocr(image, engine: str, psm: int) -> dict:
+    if engine == "paddleocr":
+        from ocr_paddle import run_paddle  # import paresseux : PaddleOCR est facultatif
+
+        return run_paddle(image)
+    return run_tesseract(image, psm=psm)
+
+
+def evaluate_receipt(receipt: dict, mode: str, psm: int = 6, engine: str = "tesseract") -> dict:
     """Une ligne de résultats ; une erreur OCR est consignée au lieu d'interrompre le run."""
     row = {"key": receipt["key"], "preprocess": mode, "error": ""}
     try:
         start = time.perf_counter()
         image = preprocess_image(receipt["image"], mode)
         row["t_preprocess_s"] = time.perf_counter() - start
-        result = run_tesseract(image, psm=psm)
+        result = run_ocr(image, engine, psm)
         row["t_ocr_s"] = result["elapsed_s"]
         row.update(text_metrics(receipt["reference"], result["text"]))
         fields = extract_key_fields(result["text"])
@@ -74,23 +83,19 @@ def _or_unknown(fn):
         return "unknown"
 
 
-def environment() -> dict:
+def environment(engine: str = "tesseract") -> dict:
     def git(*args: str) -> str:
         return subprocess.run(["git", *args], cwd=ROOT_DIR, capture_output=True, text=True, check=True).stdout.strip()
-
-    def dataset_revision() -> str:
-        from huggingface_hub import HfApi
-        # shortcut: révision courante du dépôt HF, pas forcément celle du cache ; épingler `revision=` pour la version finale.
-        return HfApi().dataset_info(SROIE_REPO).sha
 
     return {
         "commit": _or_unknown(lambda: git("rev-parse", "HEAD")),
         "dirty": _or_unknown(lambda: bool(git("status", "--porcelain"))),
         "python": platform.python_version(),
         "tesseract": _or_unknown(lambda: str(pytesseract.get_tesseract_version())),
+        **({"paddleocr": _or_unknown(lambda: __import__("ocr_paddle").paddle_version())} if engine == "paddleocr" else {}),
         "packages": {p: _or_unknown(lambda p=p: version(p)) for p in ("opencv-python", "pytesseract", "jiwer", "datasets", "pandas")},
         "dataset": SROIE_REPO,
-        "dataset_revision": _or_unknown(dataset_revision),
+        "dataset_revision": SROIE_REVISION,
         "seed": SEED,
         "val_fraction": VAL_FRACTION,
     }
@@ -98,6 +103,7 @@ def environment() -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--engine", default="tesseract", choices=["tesseract", "paddleocr"])
     parser.add_argument("--split", default="val", choices=["train", "val", "test"])
     parser.add_argument("--modes", nargs="+", default=list(PREPROCESS_MODES), choices=PREPROCESS_MODES)
     parser.add_argument("--psm", type=int, default=6)
@@ -108,19 +114,25 @@ def main() -> None:
         parser.error("Le test est réservé à l'évaluation finale : ajouter --confirm-test.")
     if args.limit is not None and args.limit < 1:
         parser.error("--limit doit être >= 1.")
-    try:
-        pytesseract.get_tesseract_version()
-    except Exception:  # noqa: BLE001
-        parser.error("Tesseract introuvable : installer Tesseract 5 ou définir TESSERACT_CMD.")
+    if args.engine == "tesseract":
+        try:
+            pytesseract.get_tesseract_version()
+        except Exception:  # noqa: BLE001
+            parser.error("Tesseract introuvable : installer Tesseract 5 ou définir TESSERACT_CMD.")
+    else:
+        try:
+            __import__("paddleocr")
+        except ImportError:
+            parser.error("PaddleOCR introuvable : pip install -r requirements-paddle.txt")
 
-    exp_id = f"tesseract_psm{args.psm}_{args.split}" + (f"_n{args.limit}" if args.limit else "")
+    exp_id = (f"tesseract_psm{args.psm}" if args.engine == "tesseract" else "paddleocr") + f"_{args.split}" + (f"_n{args.limit}" if args.limit else "")
     if args.modes != list(PREPROCESS_MODES):  # un sous-ensemble ne doit pas écraser les résultats complets
         exp_id += "_" + "-".join(args.modes)
-    env = environment()  # avant la boucle : décrit le code qui produit le run
+    env = environment(args.engine)  # avant la boucle : décrit le code qui produit le run
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     rows = []
     for i, receipt in enumerate(iter_sroie(args.split, args.limit), start=1):
-        rows.extend(evaluate_receipt(receipt, mode, args.psm) for mode in args.modes)
+        rows.extend(evaluate_receipt(receipt, mode, args.psm, args.engine) for mode in args.modes)
         print(f"\r{i} tickets traités", end="", flush=True)
     print()
 
