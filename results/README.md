@@ -11,6 +11,43 @@ Chaque expérience doit préciser :
 - métriques (CER, WER, extraction, latence) ;
 - observations et limites.
 
+## Final — évaluation unique sur le test officiel (347 tickets)
+
+Configuration figée après les runs de validation ci-dessous (moteurs, prétraitements, règles d'extraction) ; test exécuté une seule fois par moteur avec `--confirm-test`, le 12/12/2026. Même dataset (`rth/sroie-2019-v2`, révision `ede4bd3`) et mêmes versions que pour la validation ; commit `ccf9e4e` + modifications commitées ensuite dans `042464c` (`dirty: true` dans les métadonnées).
+
+Runs : [`runs/tesseract_psm6_test.json`](runs/tesseract_psm6_test.json), [`runs/paddleocr_test.json`](runs/paddleocr_test.json) ; par ticket : [`tables/tesseract_psm6_test.csv`](tables/tesseract_psm6_test.csv), [`tables/paddleocr_test.csv`](tables/paddleocr_test.csv).
+
+### Tesseract 5 (`--psm 6`) (347 tickets, 0 échecs)
+
+| Prétraitement | CER moyen ± σ | CER médian | WER moyen ± σ | Temps OCR moyen (s) | Exact-match company | date | address | total |
+|---|---|---|---|---|---|---|---|---|
+| original | 0.169 ± 0.188 | 0.114 | 0.411 ± 0.203 | 0.73 | 0.42 | 0.74 | 0.29 | 0.64 |
+| gris + CLAHE | 0.151 ± 0.112 | 0.119 | 0.422 ± 0.207 | 0.51 | 0.44 | 0.78 | 0.25 | 0.67 |
+| seuillage adaptatif | 0.198 ± 0.119 | 0.170 | 0.540 ± 0.211 | 0.48 | 0.36 | 0.67 | 0.17 | 0.63 |
+
+- gris + CLAHE vs original (±0.01) : 98 mieux / 140 équivalents / 109 pire ; écart médian +0.000
+- seuillage adaptatif vs original (±0.01) : 60 mieux / 50 équivalents / 237 pire ; écart médian +0.029
+- tickets à CER > 0.5 sur l'original : 18 ; gris + CLAHE en ramène 11 sous 0.3
+
+### PaddleOCR PP-OCRv5 mobile (347 tickets, 0 échecs)
+
+| Prétraitement | CER moyen ± σ | CER médian | WER moyen ± σ | Temps OCR moyen (s) | Exact-match company | date | address | total |
+|---|---|---|---|---|---|---|---|---|
+| original | 0.049 ± 0.045 | 0.038 | 0.158 ± 0.104 | 3.19 | 0.77 | 0.93 | 0.57 | 0.83 |
+| gris + CLAHE | 0.056 ± 0.049 | 0.044 | 0.169 ± 0.106 | 3.05 | 0.80 | 0.94 | 0.58 | 0.83 |
+| seuillage adaptatif | 0.078 ± 0.074 | 0.057 | 0.232 ± 0.167 | 3.25 | 0.61 | 0.92 | 0.38 | 0.80 |
+
+- gris + CLAHE vs original (±0.01) : 38 mieux / 207 équivalents / 102 pire ; écart médian +0.004
+- seuillage adaptatif vs original (±0.01) : 42 mieux / 95 équivalents / 210 pire ; écart médian +0.014
+- tickets à CER > 0.5 sur l'original : 0 ; gris + CLAHE en ramène 0 sous 0.3
+
+Extraction appliquée au texte de référence du test (sans OCR) : company 0.90, date 0.98, address 0.73, total 0.88.
+
+**Observations.**
+- PaddleOCR (image originale, CER 0.049) fait environ 3 fois moins d'erreurs que le meilleur Tesseract (gris + CLAHE, CER 0.151), pour un temps OCR 4 à 6 fois plus long sur CPU.
+- Sur le test, CLAHE devient le meilleur prétraitement moyen pour Tesseract alors que l'image originale l'était sur la validation : il ramène 11 des 18 tickets presque illisibles sous 0.3 de CER, tandis que le ticket médian est un peu moins bien lu (H1).
+- Les temps du run Tesseract test peuvent être légèrement gonflés : deux rendus PowerPoint ont tourné quelques secondes pendant le run.
+
 ## v1 — Tesseract × prétraitements sur la validation, référence corrigée
 
 | Élément | Valeur |
